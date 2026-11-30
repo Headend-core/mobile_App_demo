@@ -4059,7 +4059,9 @@
       // Demo: each run has at most one random root failure (all ok only 10% of runs). Real router states (offline, plan ended, device limit,
       // all Wi-Fi off) always fail. The checks are linked: once one fails, every check after it fails too (it can't run),
       // but only the first cross gets the fix button and Create ticket.
-      const RANDOM_POOL = ["plan", "line", "uptime", "perf", "fw", "cover", "devs", "ssid"];
+      // Router running time / Router software failures don't block the other checks: the checks after them still get a tick.
+      const RANDOM_POOL = ["plan", "line", "router", "uptime", "perf", "fw", "cover", "devs", "ssid"];
+      const NO_CHAIN = ["uptime", "fw"];
       const pickFail = () => (Math.random() < 0.10 ? null : RANDOM_POOL[Math.floor(Math.random() * RANDOM_POOL.length)]);
       // Fix button shown left of Create ticket on the first cross
       const WRENCH = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
@@ -4074,9 +4076,9 @@
             ["plan", "Broadband plan", pl.left > 0, `Active · ${pl.left} days left`, "Your plan has ended", "Plan status couldn't be fetched", ["Bill or payment", "Paid but plan not active"], "buy"],
             ["line", "Fibre line to your home", true, `Strong signal (${d.rx})`, "Weak fibre signal (-26.40 dBm)", "Fibre signal couldn't be read", ["Internet keeps disconnecting", "Weak fibre signal"]],
             ["reach", "Internet inside your home", !off, "Websites open normally", "No internet on your network", "No internet on your network", ["Internet not working", "No internet at all"]],
-            ["router", "Router status", !off, `${d.name} is online`, "Router is offline", "Router couldn't be reached", ["Internet not working", "Router lights are red or off"]],
+            ["router", "Router status", !off, `${d.name} is online`, off ? "Router is offline" : "Router isn't responding properly", "Router couldn't be reached", ["Internet not working", "Router lights are red or off"], "trouble"],
             ["uptime", "Router running time", true, `Running for ${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h without a restart`, "Restarted 6 times in the last day", "Running time couldn't be fetched", ["Internet keeps disconnecting", "Router keeps restarting"]],
-            ["perf", "Router performance", true, "Working smoothly · load 18%", "Router is overloaded · load 94%", "Performance couldn't be fetched", ["Slow internet", "Pages load slowly"]],
+            ["perf", "Router performance", true, "Working smoothly · load 18%", "Router is overloaded · load 94%", "Performance couldn't be fetched", ["Slow internet", "Pages load slowly"], "trouble"],
             ["fw", "Router software", true, "Up to date · v3.2.7", "Update needed · v2.9.1 is old", "Software version couldn't be fetched", ["Something else", "Router software update needed"], "update"],
           ]],
           ["Wi-Fi health", [
@@ -4089,7 +4091,7 @@
         return C.map(([t, list]) => [t, list.map(([id, l, real, okT, badT, depT, tk, fix]) => {
           if (hit) return [id, l, false, depT, tk, null, true];          // an earlier check failed → this one fails too
           if (real && F !== id) return [id, l, true, okT, tk, null, false];
-          hit = true;
+          if (!NO_CHAIN.includes(id)) hit = true;   // running time / software errors: the rest still get a tick
           return [id, l, false, badT, tk, fix || null, false];          // the first cross
         })]);
       };
@@ -4101,7 +4103,7 @@
         <div class="dg-ts">
           <span class="dg-ts-ic">${WRENCH}</span>
           <h3>Restart your router</h3>
-          <p>A hard restart fixes most Wi-Fi problems. Do this on <b>${esc(d.name)}</b>:</p>
+          <p>A hard restart fixes most router and Wi-Fi problems. Do this on <b>${esc(d.name)}</b>:</p>
           <ol class="dg-ts-steps">
             <li><b>Unplug the power plug</b><small>Pull the router's power plug out of the wall socket.</small></li>
             <li><b>Wait 30 seconds</b><small>Leave it unplugged so it fully switches off.</small></li>

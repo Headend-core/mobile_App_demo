@@ -5793,6 +5793,7 @@
     m.hidden = ["payGateway", "player"].includes(top.name);
     const scr = host.lastElementChild;
     m.classList.toggle("up", !!(scr && scr.querySelector(".ctv-nav, .lco-nav, .bb-nav")));
+    m.classList.toggle("up2", !!(scr && scr.querySelector(".ctv-nav.nb2")));   // taller Neon Glow bar with the raised TV button
   }
 
   /* =========================================================

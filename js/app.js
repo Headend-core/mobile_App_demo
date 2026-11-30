@@ -4056,43 +4056,66 @@
       if (!CTV.diagTk) CTV.diagTk = {};   // "<router>:<check>" → ticket id already raised from here
       const CK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>`;
       const XK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>`;
-      // Demo: each run picks random failures — 0 (≈35%), 1 (≈50%) or 2 (≈15%) of these checks fail.
-      // Plan / internet / router-online are left out: the Dashboard shows them as Active, so failing them would contradict it.
-      const RANDOM_POOL = ["line", "uptime", "perf", "fw", "cover", "devs", "ssid"];
-      const pickFails = () => {
-        const r = Math.random(), n = r < 0.35 ? 0 : r < 0.85 ? 1 : 2, pool = RANDOM_POOL.slice(), out = new Set();
-        while (out.size < n) out.add(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-        return out;
-      };
-      // [id, label, ok, result text, ticket [problem, detail]]. Real router states (offline, plan ended) always fail; the rest fail at random
-      const checks = (d) => {
-        const pl = bbPlanInfo(), off = d.active === false, F = pickFails();
+      // Demo: each run has at most one random root failure (all ok only 10% of runs). Real router states (offline, plan ended, device limit,
+      // all Wi-Fi off) always fail. The checks are linked: once one fails, every check after it fails too (it can't run),
+      // but only the first cross gets the fix button and Create ticket.
+      const RANDOM_POOL = ["plan", "line", "uptime", "perf", "fw", "cover", "devs", "ssid"];
+      const pickFail = () => (Math.random() < 0.10 ? null : RANDOM_POOL[Math.floor(Math.random() * RANDOM_POOL.length)]);
+      // Fix button shown left of Create ticket on the first cross
+      const WRENCH = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
+      const FIX = { buy: [I.card, "Purchase plan"], trouble: [WRENCH, "Troubleshoot"], update: [I.down, "Update software"] };
+      // [id, label, ok, text, ticket, fix, dep]
+      const checks = (d, clean) => {
+        const pl = bbPlanInfo(), off = d.active === false, F = clean ? null : pickFail();
         const mins = Math.floor((Date.now() - d.on) / 6e4), on = d.clients.filter((c) => c.on).length;
-        // [id, label, ok, text when ok, text when failed, ticket]
-        const row = ([id, l, real, okT, badT, tk]) => { const ok = real && !F.has(id); return [id, l, ok, ok ? okT : badT, tk]; };
-        return [
+        // [id, label, real ok, text when ok, text when failed, text when an earlier check failed, ticket, fix]
+        const C = [
           ["Internet connection", [
-            ["plan", "Broadband plan", pl.left > 0, `Active · ${pl.left} days left`, "Your plan has ended", ["Bill or payment", "Paid but plan not active"]],
-            ["line", "Fibre line to your home", true, `Strong signal (${d.rx})`, "Weak fibre signal (-26.40 dBm)", ["Internet keeps disconnecting", "Weak fibre signal"]],
-            ["reach", "Internet inside your home", !off, "Websites open normally", "No internet on your network", ["Internet not working", "No internet at all"]],
-            ["router", "Router status", !off, `${d.name} is online`, "Router is offline", ["Internet not working", "Router lights are red or off"]],
-            ["uptime", "Router running time", true, `Running for ${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h without a restart`, "Restarted 6 times in the last day", ["Internet keeps disconnecting", "Router keeps restarting"]],
-            ["perf", "Router performance", true, "Working smoothly · load 18%", "Router is overloaded · load 94%", ["Slow internet", "Pages load slowly"]],
-            ["fw", "Router software", true, "Up to date · v3.2.7", "Update needed · v2.9.1 is old", ["Something else", "Router software update needed"]],
-          ].map(row)],
+            ["plan", "Broadband plan", pl.left > 0, `Active · ${pl.left} days left`, "Your plan has ended", "Plan status couldn't be fetched", ["Bill or payment", "Paid but plan not active"], "buy"],
+            ["line", "Fibre line to your home", true, `Strong signal (${d.rx})`, "Weak fibre signal (-26.40 dBm)", "Fibre signal couldn't be read", ["Internet keeps disconnecting", "Weak fibre signal"]],
+            ["reach", "Internet inside your home", !off, "Websites open normally", "No internet on your network", "No internet on your network", ["Internet not working", "No internet at all"]],
+            ["router", "Router status", !off, `${d.name} is online`, "Router is offline", "Router couldn't be reached", ["Internet not working", "Router lights are red or off"]],
+            ["uptime", "Router running time", true, `Running for ${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h without a restart`, "Restarted 6 times in the last day", "Running time couldn't be fetched", ["Internet keeps disconnecting", "Router keeps restarting"]],
+            ["perf", "Router performance", true, "Working smoothly · load 18%", "Router is overloaded · load 94%", "Performance couldn't be fetched", ["Slow internet", "Pages load slowly"]],
+            ["fw", "Router software", true, "Up to date · v3.2.7", "Update needed · v2.9.1 is old", "Software version couldn't be fetched", ["Something else", "Router software update needed"], "update"],
+          ]],
           ["Wi-Fi health", [
-            ["cover", "Wi-Fi signal around the home", true, "Good signal in all rooms", "Weak signal in 1 room", ["Wi-Fi problem", "Weak signal in some rooms"]],
-            ["devs", "Connected devices", on < 32, `${on} of 32 allowed`, "32 of 32 · limit reached", ["Wi-Fi problem", "A device can't connect"]],
-            ["ssid", "Wi-Fi networks", d.wifi.some((w) => w.on), `${d.wifi.filter((w) => w.on).length} of ${d.wifi.length} switched on`, "All Wi-Fi networks are off", ["Wi-Fi problem", "A device can't connect"]],
-          ].map(row)],
+            ["cover", "Wi-Fi signal around the home", true, "Good signal in all rooms", "Weak signal in 1 room", "Wi-Fi signal couldn't be checked", ["Wi-Fi problem", "Weak signal in some rooms"], "trouble"],
+            ["devs", "Connected devices", on < 32, `${on} of 32 allowed`, "32 of 32 · limit reached", "Connected devices couldn't be fetched", ["Wi-Fi problem", "A device can't connect"], "trouble"],
+            ["ssid", "Wi-Fi networks", d.wifi.some((w) => w.on), `${d.wifi.filter((w) => w.on).length} of ${d.wifi.length} switched on`, "All Wi-Fi networks are off", "Wi-Fi networks couldn't be fetched", ["Wi-Fi problem", "A device can't connect"], "trouble"],
+          ]],
         ];
+        let hit = false;
+        return C.map(([t, list]) => [t, list.map(([id, l, real, okT, badT, depT, tk, fix]) => {
+          if (hit) return [id, l, false, depT, tk, null, true];          // an earlier check failed → this one fails too
+          if (real && F !== id) return [id, l, true, okT, tk, null, false];
+          hit = true;
+          return [id, l, false, badT, tk, fix || null, false];          // the first cross
+        })]);
       };
-      const tkHTML = (key) => CTV.diagTk[key]
-        ? `<div class="dg-tk"><span class="dg-done">${CK}Ticket ${CTV.diagTk[key]} raised</span><button class="link" data-view>View</button></div>`
-        : `<div class="dg-tk"><button class="ctv-more dg-mk" data-mk>${I.ticket}Create ticket</button></div>`;
+      const tkHTML = (key, fix) => `<div class="dg-tk">${fix ? `<button class="ctv-more ghost dg-fx" data-fx="${fix}">${FIX[fix][0]}${FIX[fix][1]}</button>` : ""}${CTV.diagTk[key]
+        ? `<span class="dg-done">${CK}Ticket ${CTV.diagTk[key]} raised</span><button class="link" data-view>View</button>`
+        : `<button class="ctv-more dg-mk" data-mk>${I.ticket}Create ticket</button>`}</div>`;
+      // Troubleshoot: hard restart steps (power plug out / in); the customer then taps Run again
+      const openTrouble = (d) => openSheet(`
+        <div class="dg-ts">
+          <span class="dg-ts-ic">${WRENCH}</span>
+          <h3>Restart your router</h3>
+          <p>A hard restart fixes most Wi-Fi problems. Do this on <b>${esc(d.name)}</b>:</p>
+          <ol class="dg-ts-steps">
+            <li><b>Unplug the power plug</b><small>Pull the router's power plug out of the wall socket.</small></li>
+            <li><b>Wait 30 seconds</b><small>Leave it unplugged so it fully switches off.</small></li>
+            <li><b>Plug it back in</b><small>Put the plug back in and switch the socket on.</small></li>
+            <li><b>Wait for steady lights</b><small>In about 2 minutes the power and internet lights stop blinking.</small></li>
+          </ol>
+          <p class="dg-ts-n">When the lights are steady, tap <b>Run again</b> to check again.</p>
+        </div>
+        <button class="btn" id="tsX">Got it</button>`, (sh) => {
+        $("#tsX", sh).addEventListener("click", closeSheet);
+      });
       let run = 0;
-      const draw = () => {
-        const d = ctvDev(), C = checks(d), my = ++run;
+      const draw = (clean) => {
+        const d = ctvDev(), C = checks(d, clean === true), my = ++run;
         box.innerHTML = `
           <div class="lco-card ctv-card dg-hero" id="dgHero">
             <div class="dg-ring" id="dgRing"><span class="dg-in"><b id="dgPct">0%</b><small id="dgSt">Checking</small></span></div>
@@ -4100,39 +4123,53 @@
               <select class="ctv-sel" id="dgDev" aria-label="Router">${CTV_DEV.map((x, j) => `<option value="${j}"${x === d ? " selected" : ""}>${x.name}</option>`).join("")}</select></div>
           </div>
           ${C.map(([t, list], si) => `<div class="lco-card ctv-card dg-sec" style="--d:${0.1 + si * 0.1}s"><b class="ctv-t">${t}</b>${list.map(([id, l]) => `
-            <div class="dg-row" data-ck="${id}"><span class="dg-l"><b>${l}</b><small>Waiting…</small></span><i class="dg-ic"></i></div>`).join("")}</div>`).join("")}
+            <div class="dg-row${id === "devs" ? " dg-link" : ""}" data-ck="${id}"${id === "devs" ? ` role="button" tabindex="0" aria-label="${l}: view connected devices"` : ""}><span class="dg-l"><b>${l}</b><small>Waiting…</small></span>${id === "devs" ? `<span class="dg-chev">${I.chev}</span>` : ""}<i class="dg-ic"></i></div>`).join("")}</div>`).join("")}
           <button class="btn dg-again" id="dgAgain" hidden>${I.refresh} Run again</button>`;
         $("#dgDev", box).addEventListener("change", (e) => { state.ctvDev = +e.target.value; draw(); });
-        $("#dgAgain", box).addEventListener("click", draw);
+        $("#dgAgain", box).addEventListener("click", () => draw());
+        // Connected devices row → Udm, Connected Devices tab (buttons inside the row keep their own action)
+        const devRow = $('[data-ck="devs"]', box), openDevs = () => go("ctvUdm", { tab: "clients" });
+        devRow.addEventListener("click", (e) => { if (!e.target.closest("button")) openDevs(); });
+        devRow.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === devRow) { e.preventDefault(); openDevs(); } });
         const flat = C.flatMap(([, l]) => l), n = flat.length, alive = () => my === run && root.isConnected;
         const setP = (p) => { $("#dgRing", box).style.setProperty("--p", p); $("#dgPct", box).textContent = `${p}%`; };
         (async () => {
-          let bad = 0;
+          let first = null, dep = 0;
           await wait(600);
           for (let j = 0; j < n; j++) {
             if (!alive()) return;
-            const [id, l, ok, det, tk] = flat[j], r = $(`[data-ck="${id}"]`, box);
+            const [id, l, ok, det, tk, fix, isDep] = flat[j], r = $(`[data-ck="${id}"]`, box);
             r.classList.add("run"); $("small", r).textContent = "Checking…";
-            await wait(600 + (j % 3) * 180);
+            await wait((isDep ? 380 : 600) + (j % 3) * 180);
             if (!alive()) return;
             r.classList.remove("run"); r.classList.add(ok ? "ok" : "bad");
+            if (isDep) r.classList.add("dep");
             $(".dg-ic", r).innerHTML = ok ? CK : XK;
             $("small", r).textContent = det;
-            if (!ok) {
-              bad++;
+            if (isDep) dep++;
+            else if (!ok) {
+              first = [l, fix];
               const key = `${d.name}:${id}`;
-              r.insertAdjacentHTML("beforeend", tkHTML(key));
+              r.insertAdjacentHTML("beforeend", tkHTML(key, fix));
               const bindTk = () => {
-                const mk = $("[data-mk]", r), vw = $("[data-view]", r);
+                const mk = $("[data-mk]", r), vw = $("[data-view]", r), fx = $("[data-fx]", r);
                 if (vw) vw.addEventListener("click", () => go("ctvSupport", { sub: true }));
+                if (fx) fx.addEventListener("click", async () => {
+                  if (fix === "buy") return ctvGo("Recharge");
+                  if (fix === "trouble") return openTrouble(d);
+                  showLoader("Updating router software…"); await wait(1800); hideLoader();
+                  toast("Router software updated to v3.2.7 (demo)", "success");
+                  draw(true);
+                });
                 if (mk) mk.addEventListener("click", async () => {
                   showLoader("Creating ticket…"); await wait(1000); hideLoader();
                   const [reason, title] = tk || ["Something else", l];
                   const tid = "TKT" + (4400000 + Math.floor(Math.random() * 99999)), now = new Date();
-                  CTV.tickets.unshift({ id: tid, title: title || reason, reason, at: now, status: "Open", remarks: [`Found by Self Diagnostic on ${d.name}: ${l} – ${det}`] });
+                  const more = $$(".dg-row.dep", box).length;
+                  CTV.tickets.unshift({ id: tid, title: title || reason, reason, at: now, status: "Open", remarks: [`Found by Self Diagnostic on ${d.name}: ${l} – ${det}${more ? ` (${more} more check${more > 1 ? "s" : ""} could not run)` : ""}`] });
                   CTV.notes.unshift({ at: now, kind: "created", id: tid, cat: title || reason });
                   CTV.diagTk[key] = tid;
-                  $(".dg-tk", r).outerHTML = tkHTML(key);
+                  $(".dg-tk", r).outerHTML = tkHTML(key, fix);
                   $(".dg-tk", r).classList.add("pop");
                   bindTk();
                   toast(`Ticket ${tid} created (demo)`, "success");
@@ -4145,11 +4182,12 @@
           await wait(350);
           if (!alive()) return;
           const hero = $("#dgHero", box);
-          hero.classList.add("done", bad ? "bad" : "ok");
-          $("#dgPct", box).innerHTML = bad ? `${bad}` : CK;
-          $("#dgSt", box).textContent = bad ? (bad > 1 ? "Issues" : "Issue") : "All good";
-          $("#dgT", box).textContent = bad ? `${bad} issue${bad > 1 ? "s" : ""} found` : "Everything looks good";
-          $("#dgS", box).textContent = bad ? "Create a ticket for the issue and our team will fix it." : "Your internet, router and Wi-Fi are working fine.";
+          hero.classList.add("done", first ? "bad" : "ok");
+          $("#dgPct", box).innerHTML = first ? "1" : CK;
+          $("#dgSt", box).textContent = first ? "Issue" : "All good";
+          $("#dgT", box).textContent = first ? `Issue: ${first[0]}` : "Everything looks good";
+          const tip = first && first[1] ? `Tap ${FIX[first[1]][1]} or create a ticket.` : "Create a ticket and our team will fix it.";
+          $("#dgS", box).textContent = first ? (dep ? `${dep} more check${dep > 1 ? "s" : ""} couldn't run because of it. ${tip}` : tip) : "Your internet, router and Wi-Fi are working fine.";
           $("#dgAgain", box).hidden = false;
         })();
       };
@@ -4158,11 +4196,11 @@
       return root;
     },
 
-    ctvUdm() {
+    ctvUdm(p = {}) {
       const root = ctvShell("ctv-udm", "Udm", { sub: true });
       const box = $("#cx", root);
       const T = [["overview", "Overview"], ["clients", "Connected Devices"], ["wifi", "Wi-Fi"], ["lan", "LAN"], ["wan", "WAN"], ["ping", "Ping Diagnostic"], ["trace", "Trace Route Diagnostic"], ["aw", "Available Wi-Fi"]];
-      let tab = "overview";
+      let tab = p.tab || "overview";   // Self Diagnostic "Connected devices" opens on "clients"
       const kv = (pairs) => `<div class="udm-kv">${pairs.map(([k, v, cls]) => `<span><small>${k}</small><b${cls ? ` class="${cls}"` : ""}>${esc(String(v))}</b></span>`).join("")}</div>`;
       // Rx Power colour: green down to -20 dBm (-10 to -18 is the good range), yellow -20 to -24 dBm, red below -24 dBm
       const rxCls = (v) => { const n = parseFloat(v); return isNaN(n) ? "" : n > -20 ? "rx rx-g" : n >= -24 ? "rx rx-y" : "rx rx-r"; };

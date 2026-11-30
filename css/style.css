@@ -3142,3 +3142,32 @@ button.lco-card:active { background: #1c1c22; }
 
 /* Mini player above the taller Neon Glow bottom bar (user screenshot 102): clear the bar and the raised TV button */
 .mini.up.up2 { bottom: 122px; }
+
+/* Self Diagnostic v2 (user screenshot 103): fix buttons next to Create ticket, linked crosses, Troubleshoot pop-up */
+.dg-tk { justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.dg-tk .dg-done { margin-right: auto; }
+.dg-tk .dg-fx + .dg-done { margin-right: 0; margin-left: auto; }
+.dg-fx { gap: 7px; height: 36px; padding: 0 13px; white-space: nowrap; border-color: rgba(47, 216, 255, .45); color: #bfefff; }
+.dg-fx svg { width: 16px; height: 16px; flex: none; }
+.dg-mk { white-space: nowrap; }
+.dg-row.bad.dep { background: rgba(255, 77, 106, .035); animation: none; }
+.dg-row.bad.dep .dg-ic { background: rgba(255, 77, 106, .55); box-shadow: none; }
+.dg-row.bad.dep .dg-l small { color: #d58b98; }
+.dg-ts { text-align: left; }
+.dg-ts-ic { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 16px; background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(155, 92, 255, .4); }
+.dg-ts-ic svg { width: 26px; height: 26px; }
+.dg-ts h3 { text-align: center; }
+.dg-ts p { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 6px 0 12px; }
+.dg-ts p b { color: #fff; }
+.dg-ts-steps { list-style: none; counter-reset: st; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dg-ts-steps li { counter-increment: st; position: relative; padding: 10px 12px 10px 48px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07); }
+.dg-ts-steps li::before { content: counter(st); position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; color: #fff; background: var(--grad); }
+.dg-ts-steps b { display: block; font-size: 13.5px; color: #fff; }
+.dg-ts-steps small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.dg-ts .dg-ts-n { margin-bottom: 4px; }
+
+/* Self Diagnostic: Connected devices row opens the Udm Connected Devices tab (user screenshot 105) */
+.dg-row.dg-link { cursor: pointer; }
+.dg-row.dg-link:active { background: rgba(155, 92, 255, .1); }
+.dg-chev { flex: none; display: grid; place-items: center; color: var(--muted); margin-right: -4px; }
+.dg-chev svg { width: 16px; height: 16px; }

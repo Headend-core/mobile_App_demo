@@ -408,9 +408,11 @@
         { name: "SITI_80MBPS", activated: ago(700), expiry: ago(600), validity: 30, used: "212.40 GB", unused: "UL GB" },
       ],
       tickets: [
-        { id: "TKT4311978", title: "Ping issue", reason: "Network Issue", at: ago(70), status: "Closed", remarks: [] },
-        { id: "TKT4269956", title: "CPE Not Working - Wi-Fi Router", reason: "Technical_Problem_Category", at: ago(230, 11), status: "Closed", remarks: [] },
-        { id: "TKT4180843", title: "KYC update for Customer", reason: "Technical_Problem_Category", at: ago(560, 12), status: "Closed", remarks: [] },
+        { id: "TKT4398102", title: "Pages load slowly", reason: "Slow internet", at: ago(2), status: "Open", remarks: [] },
+        { id: "TKT4392770", title: "Wi-Fi password change", reason: "Wi-Fi problem", at: ago(6), status: "In Progress", remarks: [] },
+        { id: "TKT4311978", title: "Ping issue", reason: "Slow internet", at: ago(70), status: "Closed", remarks: [] },
+        { id: "TKT4269956", title: "Wi-Fi router not working", reason: "Internet not working", at: ago(230, 11), status: "Closed", remarks: [] },
+        { id: "TKT4180843", title: "KYC update", reason: "Something else", at: ago(560, 12), status: "Closed", remarks: [] },
       ],
       payments: [
         { ref: "PAY" + "8820157", what: "Online payment (UPI)", amount: 699, at: ago(28), ok: true },
@@ -553,6 +555,16 @@
       "Operator Support": [],
       "App Feedback": [],
     },
+  };
+  // Customer New Ticket (self-care Support): plain-language problems → optional detail ([] = none)
+  const CUST_PROBLEMS = {
+    "Internet not working": ["No internet at all", "Router lights are red or off", "Wi-Fi router not working", "Cable or wire damaged"],
+    "Slow internet": ["Pages load slowly", "Videos keep buffering", "High ping in games"],
+    "Wi-Fi problem": ["Weak signal in some rooms", "A device can't connect", "Forgot Wi-Fi password"],
+    "Internet keeps disconnecting": [],
+    "Bill or payment": ["Paid but plan not active", "Wrong bill amount", "Need my invoice", "Refund"],
+    "Technician visit": ["Technician did not come", "Need a technician visit"],
+    "Something else": [],
   };
   const BB_DATA = (() => {
     let seed = 7731;
@@ -842,11 +854,13 @@
     const save = (o) => { mem = o; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* memory only */ } };
     // Pre-registered demo number 9000000000 in every customer section (Cable TV, Broadband, Other Users)
     const SEED = {
-      broadband: { [DEMO_MOBILE]: { id: "SITIDEMO01", at: 0 } },
+      broadband: { [DEMO_MOBILE]: { id: "TEST_SP", at: 0 } },
       cable: { [DEMO_MOBILE]: { id: "12345678", at: 0 } },
       guest: { [DEMO_MOBILE]: { id: "", at: 0 } },
     };
-    const bucket = (type) => ({ ...(SEED[type] || {}), ...(load()[type] || {}) });
+    // The demo number's Broadband User ID is always TEST_SP, even if an older registration was saved in this browser
+    const FIXED = { broadband: { [DEMO_MOBILE]: SEED.broadband[DEMO_MOBILE] } };
+    const bucket = (type) => ({ ...(SEED[type] || {}), ...(load()[type] || {}), ...(FIXED[type] || {}) });
     return {
       get: (type, mobile) => bucket(type)[mobile] || null,
       // Find a registration by its ID (e.g. Broadband User ID), ignoring case
@@ -950,6 +964,20 @@
       return;
     }
     animating = true;
+    if (dir === "tab") {   // bottom-bar tab switch: bar stays put, content crossfades, highlight slides
+      el.classList.add("enter-tab"); old.classList.add("exit-tab");
+      const ni = $(".nav-ind", el), oi = $(".nav-ind", old);
+      if (ni && oi) {
+        const to = ni.style.getPropertyValue("--i"), on = $("button.on", ni.parentNode);
+        ni.style.transition = "none"; ni.style.setProperty("--i", oi.style.getPropertyValue("--i"));
+        if (on) { on.style.transition = "none"; on.classList.remove("on"); }
+        void ni.offsetWidth;
+        ni.style.transition = ""; ni.style.setProperty("--i", to);
+        if (on) { on.style.transition = ""; on.classList.add("on"); }
+      }
+      setTimeout(() => { old.remove(); el.classList.remove("enter-tab"); animating = false; }, 340);
+      return;
+    }
     el.classList.add(dir === "back" ? "enter-back" : "enter-fwd");
     old.classList.add(dir === "back" ? "exit-back" : "exit-fwd");
     if (dir === "back") old.style.zIndex = 2; // keep outgoing screen on top when going back
@@ -976,11 +1004,11 @@
     render(stack[stack.length - 1], "back");
   }
   // Replace only the top screen (bottom-bar tab switch: Case ↔ Customer) — Back still returns to the screen below
-  function swapRoute(name, params = {}) {
+  function swapRoute(name, params = {}, dir = "fwd") {
     if (animating) return;
     closeSheet();
     stack[stack.length - 1] = { name, params };
-    render(stack[stack.length - 1], "fwd");
+    render(stack[stack.length - 1], dir);
   }
   // Replace the whole stack (e.g. after login or logout)
   function reset(name, params = {}, dir = "back") {
@@ -3323,7 +3351,8 @@
       const now = new Date(), dv = ctvDev();
       const pct = Math.min(1, pl.usedGB / pl.fup);
       const st = CTV.status || "Active";   // Active / Suspended / Inactive
-      const openN = CTV.tickets.filter((t) => t.status !== "Closed").length;
+      const TK_ST = ["Open", "In Progress", "Closed"];
+      const tkCount = (st) => CTV.tickets.filter((t) => t.status === st).length;
       const root = el(`
         <section class="screen-fixed tv ctv" data-screen="ctv-dashboard">
           <div class="tv-scroll">
@@ -3333,24 +3362,6 @@
               <button class="lco-ic" data-act="logout" aria-label="Logout">${I.logout}</button>
             </header>
             <div class="ctv-hi2"><p class="ctv-hi">${hi}, <b>${esc(u.name)}</b></p><span class="ctv-acst ${st.toLowerCase()}"><i></i>${st}</span></div>
-            <button class="ctv-otk" data-act="tickets">${I.ticket}<span>Open ticket</span><b>${openN}</b>${I.chev}</button>
-            <button class="lco-card ctv-card ctv-use" data-act="more" aria-label="Usage details">
-              <span class="ctv-use-h"><b>${I.pie}Current Usage</b><small>${MON[now.getMonth()]} ${now.getFullYear()}</small></span>
-              <span class="ctv-use-b">
-                <svg viewBox="0 0 120 120" class="ctv-use-ring" aria-hidden="true">
-                  <defs><linearGradient id="useG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2fd8ff" /><stop offset=".55" stop-color="#9b5cff" /><stop offset="1" stop-color="#ff3fd0" /></linearGradient></defs>
-                  <circle cx="60" cy="60" r="50" class="bg" />
-                  <circle cx="60" cy="60" r="50" class="fg" stroke="url(#useG)" stroke-dasharray="${(pct * 314.16).toFixed(1)} 314.16" transform="rotate(-90 60 60)" />
-                  <text x="60" y="56" class="v">${pl.usedGB.toFixed(1)}</text><text x="60" y="73" class="l">GB used</text>
-                </svg>
-                <span class="ctv-use-l">
-                  <span><i class="dn"></i><small>Download</small><b>${mbFmt(pl.dn)}</b></span>
-                  <span><i class="up"></i><small>Upload</small><b>${mbFmt(pl.up)}</b></span>
-                  <span><i class="lf"></i><small>Left of ${pl.fup} GB</small><b>${Math.max(0, pl.fup - pl.usedGB).toFixed(2)} GB</b></span>
-                </span>
-              </span>
-              <span class="ctv-use-f">${Math.round(pct * 100)}% of this month's data used<em>More Details ${ARROW}</em></span>
-            </button>
             <div class="lco-card ctv-card">
               <b class="ctv-t">My Plan</b>
               <div class="ctv-plan">
@@ -3362,10 +3373,20 @@
               <div class="ctv-plan-a"><button class="ctv-more" data-act="renew">Quick Renew ${ARROW}</button>
                 <button class="ctv-more ghost" data-act="more-packs">More Packages ${ARROW}</button></div>
             </div>
+            <div class="lco-card ctv-card ctv-mtk">
+              <b class="ctv-t">${I.ticket}My Tickets</b>
+              <div class="ctv-mtk-b">
+                <div class="ctv-mtk-l"><small>Need help with your connection?</small>
+                  <button class="ctv-more" data-act="tickets">Go to Support ${ARROW}</button>
+                  <button class="ctv-more" data-act="diag"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>Self Diagnostic</button></div>
+                <button class="ctv-mtk-ring" data-act="tk-ring" aria-label="Open tickets"><b id="tkN">${tkCount("Open")}</b><small id="tkL">Open</small></button>
+              </div>
+              <div class="ctv-mtk-s" role="tablist" aria-label="Ticket status" style="--i:0"><i class="mtk-ind" aria-hidden="true"></i>${TK_ST.map((k, j) => `<button role="tab" data-tk="${k}" aria-selected="${!j}" class="${j ? "" : "on"}">${k}</button>`).join("")}</div>
+            </div>
             <div class="lco-card ctv-card ctv-devc">
-              <div class="ctv-devh">${I.wifi}<b>My Device</b><select class="ctv-sel" id="devSel" aria-label="Device">${CTV_DEV.map((x, j) => `<option value="${j}"${x === dv ? " selected" : ""}>${x.name}</option>`).join("")}</select></div>
-              <div class="ctv-kv"><span>Serial Number</span><b id="devSn">${dv.serial}</b></div>
-              <div class="ctv-kv"><span>Connected Devices :</span><b id="devCn">${dv.clients.length}</b></div>
+              <div class="ctv-devh">${I.wifi}<b>My Router</b><select class="ctv-sel" id="devSel" aria-label="Device">${CTV_DEV.map((x, j) => `<option value="${j}"${x === dv ? " selected" : ""}>${x.name}</option>`).join("")}</select></div>
+              <div class="ctv-kv"><span>Device Status</span><b id="devSt" class="ctv-dst${dv.active === false ? " off" : ""}"><i></i>${dv.active === false ? "Not Active" : "Active"}</b></div>
+              <div class="ctv-kv"><span>Connected Home Devices</span><b id="devCn">${dv.clients.filter((c) => c.on).length}</b></div>
               <div class="ctv-devf"><button class="ctv-ref" data-act="dev-ref" aria-label="Refresh device">${I.refresh}</button><button class="link" data-act="dev-more">More Details</button></div>
             </div>
           </div>
@@ -3374,14 +3395,26 @@
         </section>`);
       $$("[data-toast]", root).forEach((b) => b.addEventListener("click", () => toast(b.dataset.toast)));
       bindCtvMenu(root);
-      $('[data-act="more"]', root).addEventListener("click", () => go("ctvSession"));
       $('[data-act="tickets"]', root).addEventListener("click", () => go("ctvSupport", { sub: true }));
+      $('[data-act="tk-ring"]', root).addEventListener("click", () => go("ctvSupport", { sub: true }));
+      $('[data-act="diag"]', root).addEventListener("click", () => go("ctvDiag"));
+      // My Tickets: Open / In Progress / Closed switch the number in the circle
+      $$("[data-tk]", root).forEach((b) => b.addEventListener("click", () => {
+        $$("[data-tk]", root).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+        $(".ctv-mtk-s", root).style.setProperty("--i", TK_ST.indexOf(b.dataset.tk));   // slide the highlight
+        const ring = $('[data-act="tk-ring"]', root);
+        $("#tkN", root).textContent = tkCount(b.dataset.tk); $("#tkL", root).textContent = b.dataset.tk;
+        ring.classList.remove("bump"); void ring.offsetWidth; ring.classList.add("bump");   // number rolls in, ring pulses
+        $('[data-act="tk-ring"]', root).setAttribute("aria-label", b.dataset.tk + " tickets");
+      }));
       $('[data-act="renew"]', root).addEventListener("click", () => go("ctvQuickRenew"));
-      $('[data-act="more-packs"]', root).addEventListener("click", () => ctvGo("Broadband"));
+      $('[data-act="more-packs"]', root).addEventListener("click", () => ctvGo("Recharge"));
       $("#devSel", root).addEventListener("change", (e) => {
         state.ctvDev = +e.target.value;
         const d = ctvDev();
-        $("#devSn", root).textContent = d.serial; $("#devCn", root).textContent = d.clients.length;
+        const st = $("#devSt", root), off = d.active === false;
+        st.classList.toggle("off", off); st.innerHTML = `<i></i>${off ? "Not Active" : "Active"}`;
+        $("#devCn", root).textContent = d.clients.filter((c) => c.on).length;
       });
       $('[data-act="dev-ref"]', root).addEventListener("click", async (e) => {
         const b = e.currentTarget; b.classList.add("spin"); await wait(900); b.classList.remove("spin");
@@ -3396,6 +3429,53 @@
     ctvQuickRenew() {
       const root = ctvShell("ctv-quick-renew", "Quick Renew", { sub: true });
       const box = $("#cx", root);
+      // Package details: the TV package that comes with this broadband plan (the customer's package; Broadband default for LCO Watch OTT)
+      const pk = (() => { const k = Plans.get().pack; return k === null || k === undefined ? DEFAULT_PACK.broadband : k; })();
+      const pkInfo = CABLE_PACKS[pk], pkCh = packChannels(pk).sort((a, b) => isDD(a) - isDD(b)), pkApps = OTT_APPS.slice(0, pkInfo.ott || 0);
+      const pkGenres = GENRES.filter((g) => pkCh.some((c) => c.genre === g.key));
+      const PK_MAX = 9;
+      let pkTab = "ch", pkGenre = "all";
+      const pkBody = () => {
+        if (pkTab === "ott") return pkApps.length ? `<div class="lts-grid qp-grid">${pkApps.map(([n, c]) => `
+          <button class="pop-ch" data-papp="${esc(n)}" aria-label="${esc(n)}">
+            <span class="pop-tile" style="background:${grad(c)}"><span class="ott-logo"><b>${esc(n.split(" ").map((w) => w[0]).join(""))}</b><small>${esc(n)}</small></span></span>
+            <span class="pop-name">${esc(n)}</span>
+          </button>`).join("")}</div>` : `<div class="empty">${I.monitor}<b>No OTT apps in this package</b></div>`;
+        const list = pkCh.filter((c) => pkGenre === "all" || c.genre === pkGenre);
+        return `
+          <div class="qp-chips">${[["all", "All", pkCh.length], ...pkGenres.map((g) => [g.key, g.name, pkCh.filter((c) => c.genre === g.key).length])]
+            .map(([k, n, cnt]) => `<button class="qp-chip${pkGenre === k ? " on" : ""}" data-pg="${k}">${n} <i>${cnt}</i></button>`).join("")}</div>
+          <div class="lts-grid qp-grid">${list.slice(0, PK_MAX).map(popCardHTML).join("")}</div>
+          ${list.length > PK_MAX ? `<button class="link qp-all" data-act="pk-all">View all ${list.length} channels ${ARROW}</button>` : ""}`;
+      };
+      const pkHTML = () => `
+          <div class="lco-card ctv-card qp" id="qpCard">
+            <b class="ctv-t">Package details</b>
+            <div class="qp-head"><span class="qp-ic">${I.tv}</span><span><b>${esc(pkInfo.name)}</b><small>${pkCh.length} TV channels${pkInfo.hd ? ` · ${pkCh.filter((c) => c.hd).length} HD` : ""} · ${pkApps.length} OTT apps</small></span></div>
+            <div class="qp-s" role="tablist" style="--i:${pkTab === "ott" ? 1 : 0}"><i class="mtk-ind qp-ind" aria-hidden="true"></i>
+              <button role="tab" data-pt="ch" class="${pkTab === "ch" ? "on" : ""}">Channels <i>${pkCh.length}</i></button>
+              <button role="tab" data-pt="ott" class="${pkTab === "ott" ? "on" : ""}">OTT Apps <i>${pkApps.length}</i></button></div>
+            <div class="qp-body" id="qpBody">${pkBody()}</div>
+          </div>`;
+      const bindPk = () => {
+        const card = $("#qpCard", box), body = $("#qpBody", box);
+        const redraw = () => { body.innerHTML = pkBody(); body.classList.remove("in"); void body.offsetWidth; body.classList.add("in"); bindBody(); };
+        const bindBody = () => {
+          $$("[data-ch]", body).forEach((b) => b.addEventListener("click", () => watchTv(+b.dataset.ch)));
+          $$("[data-papp]", body).forEach((b) => b.addEventListener("click", () => toast(`${b.dataset.papp} is included in ${pkInfo.name} (demo)`)));
+          $$("[data-pg]", body).forEach((b) => b.addEventListener("click", () => { pkGenre = b.dataset.pg; redraw(); }));
+          const all = $('[data-act="pk-all"]', body);
+          if (all) all.addEventListener("click", () => go("packDetail", { k: pk }));
+        };
+        $$("[data-pt]", card).forEach((b) => b.addEventListener("click", () => {
+          if (pkTab === b.dataset.pt) return;
+          pkTab = b.dataset.pt;
+          $$("[data-pt]", card).forEach((x) => x.classList.toggle("on", x === b));
+          $(".qp-s", card).style.setProperty("--i", pkTab === "ott" ? 1 : 0);
+          redraw();
+        }));
+        bindBody();
+      };
       const draw = () => {
         const pl = bbPlanInfo(), nextTo = new Date(pl.to.getTime() + pl.renew * 864e5);
         box.innerHTML = `
@@ -3417,7 +3497,9 @@
             <div class="ctv-kv ctv-qr-tot"><span>Amount (Incl. Tax)</span><b>₹ ${pl.price}</b></div>
             <button class="btn ctv-qr-go" data-act="qp">${I.card} Quick Purchase · ₹ ${pl.price}</button>
           </div>
-          <span class="demo-tag">Demo • no real payment</span>`;
+          <span class="demo-tag">Demo • no real payment</span>
+          ${pkHTML()}`;
+        bindPk();
         $('[data-act="qp"]', box).addEventListener("click", () => startPayment({ amount: pl.price, purpose: `Quick Renew · ${pl.name}` }, (pay) => {
           CTV.renewDays = (CTV.renewDays || 0) + pl.renew;
           const now = new Date();
@@ -3522,8 +3604,8 @@
       const box = $("#cx", root);
       // "Raise a Ticket" → New Ticket: Type (Feedback / Question / Problem) → Problem: Case Reason / Category → Sub Category → Remarks (0–200) → Create
       const TYPES = ["Feedback", "Question", "Problem"];
-      const CATS = CASE_REASONS.Complaint;
-      const PRESET = { "Slow Browsing": ["Technical_Problem_Category", "Slow Browsing"], "Router not working": ["Technical_Problem_Category", "CPE Not Working – Wi-Fi Router"] };
+      const CATS = CUST_PROBLEMS;   // plain words for customers (not the LCO case categories)
+      const PRESET = { "Slow Browsing": ["Slow internet", "Pages load slowly"], "Router not working": ["Internet not working", "Wi-Fi router not working"] };
       const u = tvUser();
       const blank = () => ({ type: "", cat: "", sub: "", desc: "" });
       // null = ticket list; raise (Self Help → Create Ticket) opens the form directly as a Problem, with the reason preset when known
@@ -3538,10 +3620,10 @@
             <label class="lco-fl" id="ntTypeW"><small>Type *</small>
               <select id="ntType"><option value="">Select</option>${opts(TYPES, f.type)}</select></label>
             ${prob ? `
-              <label class="lco-fl" id="ntCatW"><small>Case Reason / Category *</small>
-                <select id="ntCat"><option value="">Select Reason</option>${opts(Object.keys(CATS), f.cat)}</select></label>
-              ${subs.length ? `<label class="lco-fl" id="ntSubW"><small>Sub Category (optional)</small>
-                <select id="ntSub"><option value="">Select Sub Category</option>${opts(subs, f.sub)}</select></label>` : ""}` : ""}
+              <label class="lco-fl" id="ntCatW"><small>What is the problem? *</small>
+                <select id="ntCat"><option value="">Choose a problem</option>${opts(Object.keys(CATS), f.cat)}</select></label>
+              ${subs.length ? `<label class="lco-fl" id="ntSubW"><small>Tell us a bit more (optional)</small>
+                <select id="ntSub"><option value="">Choose one</option>${opts(subs, f.sub)}</select></label>` : ""}` : ""}
             ${f.type && (!prob || f.cat) ? `
               <label class="lco-fl ctv-nt-rem" id="ntRemW"><small>Remarks${prob ? " (optional)" : " *"}</small>
                 <textarea id="ntDesc" rows="4" maxlength="200" placeholder="${prob ? "Add details about the problem" : `Write your ${f.type.toLowerCase()}`}">${esc(f.desc)}</textarea>
@@ -3555,7 +3637,7 @@
         <button class="ctv-raise" data-act="raise">${I.plus}Raise a Ticket</button>
         ${CTV.tickets.map((t, j) => `
           <div class="lco-card ctv-tk">
-            <div class="ctv-tk-h"><b>${esc(t.id)}</b><span class="ctv-st ${t.status === "Closed" ? "closed" : "open"}">${esc(t.status)}</span></div>
+            <div class="ctv-tk-h"><b>${esc(t.id)}</b><span class="ctv-st ${t.status === "Closed" ? "closed" : t.status === "In Progress" ? "wip" : "open"}">${esc(t.status)}</span></div>
             <dl>
               <dt>Ticket Title</dt><dd>${esc(t.title)}</dd>
               <dt>Ticket Reason</dt><dd>${esc(t.reason)}</dd>
@@ -3606,7 +3688,7 @@
           const f = form, prob = f.type === "Problem", txt = f.desc.trim();
           const fail = (w, msg) => { $("#ntErr", box).textContent = msg; const x = $(w, box); if (x) shake(x); toast(msg, "error"); };
           if (!f.type) return fail("#ntTypeW", "Please select a type");
-          if (prob && !f.cat) return fail("#ntCatW", "Please select a case reason / category");
+          if (prob && !f.cat) return fail("#ntCatW", "Please choose what the problem is");
           if (!prob && txt.length < 3) return fail("#ntRemW", `Please write your ${f.type.toLowerCase()} in Remarks`);
           showLoader("Creating ticket…"); await wait(1000); hideLoader();
           const id = "TKT" + (4400000 + Math.floor(Math.random() * 99999)), now = new Date();
@@ -3623,11 +3705,11 @@
     },
 
     /* ---- Watch OTT self-care: Profile (bottom bar) — Profile / Documents / Change Password ---- */
-    ctvProfile() {
+    ctvProfile(p = {}) {
       const u = tvUser();
       const P = CTV.profile;
       if (!P.mobile) P.mobile = u.mobile;
-      const root = ctvShell("ctv-profile", "Profile", { tabs: [["info", "Profile"], ["docs", "Documents"], ["pwd", "Change Password"]], tab: "info", nav: "profile" });
+      const root = ctvShell("ctv-profile", p.sub ? "Broadband Profile" : "Profile", { sub: p.sub, tabs: [["info", "Profile"], ["docs", "Documents"], ["pwd", "Change Password"]], tab: "info", nav: "profile" });
       const box = $("#cx", root);
       const row = (ic, label, val, edit) => `
         <div class="ctv-pr">${ic}<span><small>${label}</small><b>${esc(val)}</b></span>${edit ? `<button class="lco-ic sm" data-edit="${edit}" aria-label="Edit ${label}">${I.pencil}</button>` : ""}</div>`;
@@ -3721,7 +3803,7 @@
       };
       bindCtvTabs(root, draw);
       draw("info");
-      ctvBind(root, "profile");
+      ctvBind(root, "profile", p.sub);
       return root;
     },
 
@@ -3967,12 +4049,123 @@
     },
 
     /* ---- Self-care: Dashboard My Device "More Details" → Udm (device detail + Overview / clients / Wi-Fi / LAN / WAN / diagnostics) ---- */
+    // Dashboard → My Tickets → Self Diagnostic: checks run one by one (tick / cross); a failed check can raise a ticket for that issue
+    ctvDiag() {
+      const root = ctvShell("ctv-diag", "Self Diagnostic", { sub: true });
+      const box = $("#cx", root);
+      if (!CTV.diagTk) CTV.diagTk = {};   // "<router>:<check>" → ticket id already raised from here
+      const CK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>`;
+      const XK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>`;
+      // Demo: each run picks random failures — 0 (≈35%), 1 (≈50%) or 2 (≈15%) of these checks fail.
+      // Plan / internet / router-online are left out: the Dashboard shows them as Active, so failing them would contradict it.
+      const RANDOM_POOL = ["line", "uptime", "perf", "fw", "cover", "devs", "ssid"];
+      const pickFails = () => {
+        const r = Math.random(), n = r < 0.35 ? 0 : r < 0.85 ? 1 : 2, pool = RANDOM_POOL.slice(), out = new Set();
+        while (out.size < n) out.add(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+        return out;
+      };
+      // [id, label, ok, result text, ticket [problem, detail]]. Real router states (offline, plan ended) always fail; the rest fail at random
+      const checks = (d) => {
+        const pl = bbPlanInfo(), off = d.active === false, F = pickFails();
+        const mins = Math.floor((Date.now() - d.on) / 6e4), on = d.clients.filter((c) => c.on).length;
+        // [id, label, ok, text when ok, text when failed, ticket]
+        const row = ([id, l, real, okT, badT, tk]) => { const ok = real && !F.has(id); return [id, l, ok, ok ? okT : badT, tk]; };
+        return [
+          ["Internet connection", [
+            ["plan", "Broadband plan", pl.left > 0, `Active · ${pl.left} days left`, "Your plan has ended", ["Bill or payment", "Paid but plan not active"]],
+            ["line", "Fibre line to your home", true, `Strong signal (${d.rx})`, "Weak fibre signal (-26.40 dBm)", ["Internet keeps disconnecting", "Weak fibre signal"]],
+            ["reach", "Internet inside your home", !off, "Websites open normally", "No internet on your network", ["Internet not working", "No internet at all"]],
+            ["router", "Router status", !off, `${d.name} is online`, "Router is offline", ["Internet not working", "Router lights are red or off"]],
+            ["uptime", "Router running time", true, `Running for ${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h without a restart`, "Restarted 6 times in the last day", ["Internet keeps disconnecting", "Router keeps restarting"]],
+            ["perf", "Router performance", true, "Working smoothly · load 18%", "Router is overloaded · load 94%", ["Slow internet", "Pages load slowly"]],
+            ["fw", "Router software", true, "Up to date · v3.2.7", "Update needed · v2.9.1 is old", ["Something else", "Router software update needed"]],
+          ].map(row)],
+          ["Wi-Fi health", [
+            ["cover", "Wi-Fi signal around the home", true, "Good signal in all rooms", "Weak signal in 1 room", ["Wi-Fi problem", "Weak signal in some rooms"]],
+            ["devs", "Connected devices", on < 32, `${on} of 32 allowed`, "32 of 32 · limit reached", ["Wi-Fi problem", "A device can't connect"]],
+            ["ssid", "Wi-Fi networks", d.wifi.some((w) => w.on), `${d.wifi.filter((w) => w.on).length} of ${d.wifi.length} switched on`, "All Wi-Fi networks are off", ["Wi-Fi problem", "A device can't connect"]],
+          ].map(row)],
+        ];
+      };
+      const tkHTML = (key) => CTV.diagTk[key]
+        ? `<div class="dg-tk"><span class="dg-done">${CK}Ticket ${CTV.diagTk[key]} raised</span><button class="link" data-view>View</button></div>`
+        : `<div class="dg-tk"><button class="ctv-more dg-mk" data-mk>${I.ticket}Create ticket</button></div>`;
+      let run = 0;
+      const draw = () => {
+        const d = ctvDev(), C = checks(d), my = ++run;
+        box.innerHTML = `
+          <div class="lco-card ctv-card dg-hero" id="dgHero">
+            <div class="dg-ring" id="dgRing"><span class="dg-in"><b id="dgPct">0%</b><small id="dgSt">Checking</small></span></div>
+            <div class="dg-hd"><b id="dgT">Checking your connection…</b><small id="dgS">This takes a few seconds. Please keep the app open.</small>
+              <select class="ctv-sel" id="dgDev" aria-label="Router">${CTV_DEV.map((x, j) => `<option value="${j}"${x === d ? " selected" : ""}>${x.name}</option>`).join("")}</select></div>
+          </div>
+          ${C.map(([t, list], si) => `<div class="lco-card ctv-card dg-sec" style="--d:${0.1 + si * 0.1}s"><b class="ctv-t">${t}</b>${list.map(([id, l]) => `
+            <div class="dg-row" data-ck="${id}"><span class="dg-l"><b>${l}</b><small>Waiting…</small></span><i class="dg-ic"></i></div>`).join("")}</div>`).join("")}
+          <button class="btn dg-again" id="dgAgain" hidden>${I.refresh} Run again</button>`;
+        $("#dgDev", box).addEventListener("change", (e) => { state.ctvDev = +e.target.value; draw(); });
+        $("#dgAgain", box).addEventListener("click", draw);
+        const flat = C.flatMap(([, l]) => l), n = flat.length, alive = () => my === run && root.isConnected;
+        const setP = (p) => { $("#dgRing", box).style.setProperty("--p", p); $("#dgPct", box).textContent = `${p}%`; };
+        (async () => {
+          let bad = 0;
+          await wait(600);
+          for (let j = 0; j < n; j++) {
+            if (!alive()) return;
+            const [id, l, ok, det, tk] = flat[j], r = $(`[data-ck="${id}"]`, box);
+            r.classList.add("run"); $("small", r).textContent = "Checking…";
+            await wait(600 + (j % 3) * 180);
+            if (!alive()) return;
+            r.classList.remove("run"); r.classList.add(ok ? "ok" : "bad");
+            $(".dg-ic", r).innerHTML = ok ? CK : XK;
+            $("small", r).textContent = det;
+            if (!ok) {
+              bad++;
+              const key = `${d.name}:${id}`;
+              r.insertAdjacentHTML("beforeend", tkHTML(key));
+              const bindTk = () => {
+                const mk = $("[data-mk]", r), vw = $("[data-view]", r);
+                if (vw) vw.addEventListener("click", () => go("ctvSupport", { sub: true }));
+                if (mk) mk.addEventListener("click", async () => {
+                  showLoader("Creating ticket…"); await wait(1000); hideLoader();
+                  const [reason, title] = tk || ["Something else", l];
+                  const tid = "TKT" + (4400000 + Math.floor(Math.random() * 99999)), now = new Date();
+                  CTV.tickets.unshift({ id: tid, title: title || reason, reason, at: now, status: "Open", remarks: [`Found by Self Diagnostic on ${d.name}: ${l} – ${det}`] });
+                  CTV.notes.unshift({ at: now, kind: "created", id: tid, cat: title || reason });
+                  CTV.diagTk[key] = tid;
+                  $(".dg-tk", r).outerHTML = tkHTML(key);
+                  $(".dg-tk", r).classList.add("pop");
+                  bindTk();
+                  toast(`Ticket ${tid} created (demo)`, "success");
+                });
+              };
+              bindTk();
+            }
+            setP(Math.round(((j + 1) / n) * 100));
+          }
+          await wait(350);
+          if (!alive()) return;
+          const hero = $("#dgHero", box);
+          hero.classList.add("done", bad ? "bad" : "ok");
+          $("#dgPct", box).innerHTML = bad ? `${bad}` : CK;
+          $("#dgSt", box).textContent = bad ? (bad > 1 ? "Issues" : "Issue") : "All good";
+          $("#dgT", box).textContent = bad ? `${bad} issue${bad > 1 ? "s" : ""} found` : "Everything looks good";
+          $("#dgS", box).textContent = bad ? "Create a ticket for the issue and our team will fix it." : "Your internet, router and Wi-Fi are working fine.";
+          $("#dgAgain", box).hidden = false;
+        })();
+      };
+      draw();
+      ctvBind(root, "dash", true);
+      return root;
+    },
+
     ctvUdm() {
       const root = ctvShell("ctv-udm", "Udm", { sub: true });
       const box = $("#cx", root);
       const T = [["overview", "Overview"], ["clients", "Connected Devices"], ["wifi", "Wi-Fi"], ["lan", "LAN"], ["wan", "WAN"], ["ping", "Ping Diagnostic"], ["trace", "Trace Route Diagnostic"], ["aw", "Available Wi-Fi"]];
       let tab = "overview";
-      const kv = (pairs) => `<div class="udm-kv">${pairs.map(([k, v]) => `<span><small>${k}</small><b>${esc(String(v))}</b></span>`).join("")}</div>`;
+      const kv = (pairs) => `<div class="udm-kv">${pairs.map(([k, v, cls]) => `<span><small>${k}</small><b${cls ? ` class="${cls}"` : ""}>${esc(String(v))}</b></span>`).join("")}</div>`;
+      // Rx Power colour: green down to -20 dBm (-10 to -18 is the good range), yellow -20 to -24 dBm, red below -24 dBm
+      const rxCls = (v) => { const n = parseFloat(v); return isNaN(n) ? "" : n > -20 ? "rx rx-g" : n >= -24 ? "rx rx-y" : "rx rx-r"; };
       const upFmt = (ms) => { const n = Math.floor(ms / 6e4); return `${Math.floor(n / 1440)} Days, ${Math.floor((n % 1440) / 60)} Hours, ${n % 60} Minute`; };
       const day = (t) => `${new Date(t).toLocaleDateString("en-GB", { weekday: "long" })}, ${dFmt(new Date(t))}`;
       // Sub-tabs, filters and pages inside a tab (kept while switching devices)
@@ -3985,7 +4178,7 @@
       const views = {
         overview: (d) => `
           <div class="lco-card udm-c"><p class="udm-up">Updated: Today - ${dFmt(new Date(d.synced))} ${hmFmt(new Date(d.synced))}</p>
-            ${kv([["Up Time", upFmt(Date.now() - d.on)], ["Last Switched On Time", day(d.on)], ["Tx Power", d.tx], ["Rx Power", d.rx]])}</div>
+            ${kv([["Up Time", upFmt(Date.now() - d.on)], ["Last Switched On Time", day(d.on)], ["Tx Power", d.tx], ["Rx Power", d.rx, rxCls(d.rx)]])}</div>
           <div class="udm-acts">
             <div class="lco-card"><b>Refresh Device</b><small>Click Refresh to synchronize the device</small><button class="btn" data-act="u-ref">Refresh</button></div>
             <div class="lco-card"><b>Reboot Device</b><small>Click Reboot to restart the device</small><button class="btn" data-act="u-reb">Reboot</button></div>
@@ -4522,13 +4715,17 @@
       const P = CUST.ottPlan;
       const CP = Plans.get(), mine = myChannels();   // channel plan (null pack = Welcome Free Plan only)
       const last = CUST.purchases[0];
+      // Broadband customers: header shows the Broadband ID + "Profile Details" (opens the Broadband Profile)
+      const bbId = sess.type === "broadband" ? (sess.bbid || ((Registry.get("broadband", sess.mobile) || {}).id) || "") : null;
       const root = el(`
         <section class="tv tvpf cpf" data-screen="cust-profile">
           <header class="sub-head">
             <button class="back-btn static" data-act="back" aria-label="Back">${I.back}</button>
             <h2>Profile</h2>
           </header>
-          <div class="tvpf-user"><span class="tvpf-av">${label[0]}</span><span><small>${label}</small><b>${mob}</b></span></div>
+          ${bbId !== null
+            ? `<div class="tvpf-user bbu"><span class="tvpf-av">B</span><span class="bbu-t"><small>Broadband ID</small><b>${esc(bbId || "—")}</b></span><button class="lco-pill bbu-pd" data-act="bb-profile">${I.userFill}<span>Profile Details</span></button></div>`
+            : `<div class="tvpf-user"><span class="tvpf-av">${label[0]}</span><span><small>${label}</small><b>${mob}</b></span></div>`}
           ${vcCardHTML()}
           <h4 class="tvpf-h">Profiles</h4>
           <div class="tvpf-profiles">
@@ -4592,6 +4789,8 @@
         $$("[data-c]", sh).forEach((b) => b.addEventListener("click", () => watchTv(+b.dataset.c)));
       }));
       $('[data-act="devices"]', root).addEventListener("click", () => go("manageDevice"));
+      const bbp = $('[data-act="bb-profile"]', root);
+      if (bbp) bbp.addEventListener("click", () => go("ctvProfile", { sub: true }));   // opens with Back, no bottom bar
       // Other Services: linked Cable / Broadband accounts. Tap one to switch to it; "Add" opens the bottom sheet.
       const drawSvcs = () => { $("#svcs", root).innerHTML = accountsHTML(); bindAccounts($("#svcs", root)); };
       bindAccounts($("#svcs", root));
@@ -6108,7 +6307,7 @@
 
   /* ---------- Customer Profile → Other Services: linked Cable TV / Broadband accounts (front-end only) ----------
      The signed-in account comes first. Cable TV accounts are added by an 11-digit VC number; Broadband shows a demo
-     account (User ID SITIDEMO01) that can be added. Tapping an account switches the app to it. */
+     account (User ID TEST_SP) that can be added. Tapping an account switches the app to it. */
   const ACC_LABEL = { cable: "Cable TV Customer", broadband: "Broadband Customer", guest: "Other User" };
   function linkedAccounts() {
     if (!state.accounts) {
@@ -6197,10 +6396,10 @@
           <small class="aa-err" id="aaErr"></small>
           <button class="btn" id="aaSub">Submit</button>`;
       }
-      const has = list.some((a) => a.type === "broadband" && a.id === "SITIDEMO01");
+      const has = list.some((a) => a.type === "broadband" && a.id === "TEST_SP");
       return `
         <p class="aa-cap">Broadband account found for +91 ${DEMO_MOBILE.slice(0, 5)} ${DEMO_MOBILE.slice(5)} (demo)</p>
-        <div class="aa-acc">${I.wifi}<span><b>User ID SITIDEMO01</b><small>SITI Broadband · ${has ? "Already in your account" : "Not linked yet"}</small></span></div>
+        <div class="aa-acc">${I.wifi}<span><b>User ID TEST_SP</b><small>SITI Broadband · ${has ? "Already in your account" : "Not linked yet"}</small></span></div>
         <button class="btn" id="aaBb" ${has ? "disabled" : ""}>${has ? "Added to account" : "Add to account"}</button>`;
     };
     openSheet(`
@@ -6234,8 +6433,8 @@
         const bb = $("#aaBb", sh);
         if (bb && !bb.disabled) bb.addEventListener("click", async () => {
           showLoader("Linking account…"); await wait(800); hideLoader();
-          linkedAccounts().push({ type: "broadband", id: "SITIDEMO01", mobile: DEMO_MOBILE });
-          closeSheet(); toast("Broadband account SITIDEMO01 added (demo)", "success"); after();
+          linkedAccounts().push({ type: "broadband", id: "TEST_SP", mobile: DEMO_MOBILE });
+          closeSheet(); toast("Broadband account TEST_SP added (demo)", "success"); after();
         });
       };
       $$(".aa-r", sh).forEach((r) => r.addEventListener("click", () => { kind = r.dataset.k; draw(); }));
@@ -6266,29 +6465,41 @@
     return { id: `${id}_demo`, name: `Partner ${id.toUpperCase()}`, mobile: DEMO_MOBILE, acc: `SITI${id.toUpperCase()}${String(DEMO_MOBILE).slice(-4)}` };
   }
 
+  // Centre "Live and OTT" button of the self-care bottom bar: a TV with antenna and a play mark
+  const TVB_IC = `<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3.5l5 5 5-5"/><rect x="3" y="8.5" width="26" height="18" rx="4.5"/><path d="M10 29.5h12"/><path d="M13.6 13.6v7.8l6.6-3.9z" fill="currentColor" stroke-width="1.6"/></svg>`;
   function ctvNavHTML(tab) {
-    const B = [["dash", I.grid, "Dashboard"], ["device", I.wifi, "My Device"], ["live", I.tv, "Live TV"], ["support", I.headset, "Support"], ["profile", I.userFill, "Profile"]];
+    // Style 2 "Neon Glow" (user screenshot 98): notched glass bar, raised round TV button, neon line under the active side item
+    const B = [["dash", I.home, "Dashboard"], ["live", null, "Live TV & OTT"], ["profile", I.userFill, "Broadband Profile"]];
+    const on = (k) => tab === k || (k === "live" && tab === "ott");   // the OTT page belongs to Live TV & OTT
     return `
-      <nav class="ctv-nav">
+      <nav class="ctv-nav ctv-nav3 nb2">
+        <svg class="nb2-shape" viewBox="0 0 360 70" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="nb2Fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1530"/><stop offset="1" stop-color="#0d0a16"/></linearGradient>
+            <linearGradient id="nb2Edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff3fd0"/><stop offset=".28" stop-color="#9b5cff"/><stop offset=".5" stop-color="#9b5cff" stop-opacity=".55"/><stop offset=".72" stop-color="#9b5cff"/><stop offset="1" stop-color="#ff3fd0"/></linearGradient>
+          </defs>
+          <path d="M22 8H94Q103 8 108 14L120 27Q124 31 131 31H229Q236 31 240 27L252 14Q257 8 266 8H338Q360 8 360 30V48Q360 70 338 70H22Q0 70 0 48V30Q0 8 22 8Z" fill="url(#nb2Fill)" stroke="url(#nb2Edge)" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <i class="nav-ind" aria-hidden="true" style="--i:${Math.max(0, B.findIndex(([k]) => on(k)))}"></i>
         ${B.map(([k, ic, l]) => k === "live"
-          ? `<button class="ctv-tv${tab === k ? " on" : ""}" data-cnav="${k}" aria-label="${l}">${ic}</button>`
-          : `<button class="${tab === k ? "on" : ""}" data-cnav="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join("")}
+          ? `<button class="ctv-tvb${on(k) ? " on" : ""}" data-cnav="${k}" aria-label="${l}"><span class="tvb-c">${TVB_IC}<b class="tvb-live">LIVE</b></span><span class="tvb-l">${l}</span></button>`
+          : `<button class="nb2-it${on(k) ? " on" : ""}" data-cnav="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join("")}
       </nav>`;
   }
   function bindCtvNav(root, tab) {
     $$("[data-cnav]", root).forEach((b) => b.addEventListener("click", () => {
       const t = b.dataset.cnav;
       if (t === tab) { const sc = $(".tv-scroll", root); if (sc) sc.scrollTo({ top: 0, behavior: "smooth" }); return; }
-      if (t === "live") { if (tab === "ott") back(); else swapRoute("home", { fromLco: (state.session || {}).type === "lco" }); }   // tab switch: Back still returns to the LCO dashboard
-      else if (t === "dash") swapRoute("ctvDash");
-      else if (t === "profile") swapRoute("ctvProfile");
+      if (t === "live") { if (tab === "ott") back(); else swapRoute("home", { fromLco: (state.session || {}).type === "lco" }, "tab"); }   // tab switch: Back still returns to the LCO dashboard
+      else if (t === "dash") swapRoute("ctvDash", {}, "tab");
+      else if (t === "profile") swapRoute("ctvProfile", {}, "tab");
       else if (t === "device") go("ctvUdm");   // My Device (Udm) opens with its own Back
       else if (t === "support") swapRoute("ctvSupport");
     }));
   }
 
   /* ---- Watch OTT self-care: shared left menu, header and tabs ---- */
-  const CTV_MENU = [["Transaction", I.card], ["My Plan", I.history], ["Broadband", I.bolt], ["Vas", I.bolt], ["My Usage", I.pie], ["Support", I.headset], ["Self Help", I.news], ["FAQ", I.help], ["Notification", I.bell]];
+  const CTV_MENU = [["Transaction", I.card], ["My Plan", I.history], ["Recharge", I.bolt], ["Vas", I.bolt], ["My Usage", I.pie], ["Support", I.headset], ["Self Help", I.news], ["FAQ", I.help], ["Notification", I.bell]];
   function ctvDrawerHTML() {
     const u = tvUser();
     return `
@@ -6309,7 +6520,7 @@
   }
   // Menu item / quick action → screen (pushed, so the phone's Back returns here)
   function ctvGo(label) {
-    const R = { "FAQ": ["ctvFaq"], "Broadband": ["ctvRecharge", { sub: true }], "My Usage": ["ctvSession"], "Vas": ["ctvVas"],
+    const R = { "FAQ": ["ctvFaq"], "Recharge": ["ctvRecharge", { sub: true }], "My Usage": ["ctvSession"], "Vas": ["ctvVas"],
       "Support": ["ctvSupport", { sub: true }], "My Plan": ["ctvPlan"], "Transaction": ["ctvTxn"], "Self Help": ["ctvSelfHelp"], "Notification": ["ctvNotify"] };
     const r = R[label];
     if (r) go(r[0], r[1] || {}); else toast(`${label} (demo)`);

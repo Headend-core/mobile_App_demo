@@ -3180,50 +3180,10 @@ button.lco-card:active { background: #1c1c22; }
 .ctv-sig.good { color: #fcb616 !important; }
 .ctv-sig.weak { color: #ff6b81 !important; }
 
-/* ===== Change Password → self care portal card ===== */
-.ctv .scp { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; margin-top: 14px; padding: 16px;
-  background: linear-gradient(135deg, rgba(18, 126, 194, .22), rgba(0, 174, 238, .08) 60%, rgba(252, 182, 22, .08)); border-color: rgba(0, 174, 238, .35); }
-.scp-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, #0d5fa6, #00aeee); color: #fff; box-shadow: 0 6px 18px rgba(0, 174, 238, .35); }
-.scp-ic svg { width: 22px; height: 22px; }
-.scp-t b { display: block; font-size: 15px; }
-.scp-t small { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; margin-top: 2px; }
-.scp-btn { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px;
-  background: transparent; border: 1.5px solid #fcb616; color: #fcb616; box-shadow: 0 0 18px rgba(252, 182, 22, .18); }
-.scp-btn svg { flex: none; }
-
-/* ===== Self Diagnostic hub ===== */
-.dh-hero { padding: 16px; background: radial-gradient(120% 140% at 0% 0%, rgba(0, 174, 238, .2), transparent 60%), var(--card); }
-.dh-top { display: flex; gap: 12px; align-items: center; }
-.dh-top b { display: block; font-size: 16px; }
-.dh-top small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-.dh-pulse { flex: none; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; color: #fff; position: relative;
-  background: linear-gradient(135deg, #0d5fa6, #00aeee); box-shadow: 0 0 0 0 rgba(0, 174, 238, .5); animation: dhPulse 2.4s ease-out infinite; }
-.dh-pulse.off { background: linear-gradient(135deg, #8a2a3a, #ff6b81); animation: none; }
-@keyframes dhPulse { 0% { box-shadow: 0 0 0 0 rgba(0, 174, 238, .5); } 70%, 100% { box-shadow: 0 0 0 14px rgba(0, 174, 238, 0); } }
-.dh-dev { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
-.dh-dev .ctv-sel { flex: 1 1 130px; min-width: 0; }
-.dh-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, .06); }
-.dh-chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.dh-chip.ok { color: #34d399; } .dh-chip.bad { color: #ff6b81; }
-.dh-chip.sig.exc { color: #34d399; } .dh-chip.sig.good { color: #fcb616; } .dh-chip.sig.weak { color: #ff6b81; }
-.dh-list { display: grid; gap: 12px; margin: 12px 12px 0; }
-.ctv .dh-opt { display: grid; grid-template-columns: 54px 1fr 22px; gap: 14px; align-items: center; margin: 0; width: auto; text-align: left; padding: 16px 14px;
-  color: inherit; font: inherit; cursor: pointer; position: relative; overflow: hidden; --c1: #0d5fa6; --c2: #00aeee;
-  animation: dhIn .5s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d); transition: transform .2s, border-color .2s; }
-.dh-opt::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: linear-gradient(var(--c1), var(--c2)); }
-.dh-opt:active { transform: scale(.98); }
-.dh-opt:hover { border-color: color-mix(in srgb, var(--c2) 60%, transparent); }
-.dh-speed { --c1: #127ec2; --c2: #5ff0c8; }
-.dh-ping { --c1: #d39a16; --c2: #fcb616; }
-.dh-trace { --c1: #ac6891; --c2: #e39bc4; }
-@keyframes dhIn { from { opacity: 0; transform: translateY(14px); } }
-.dh-ic { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 8px 20px color-mix(in srgb, var(--c2) 35%, transparent); }
-.dh-tx b { display: block; font-size: 15px; }
-.dh-tx small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 3px; }
-.dh-tx em { display: inline-block; font-style: normal; font-size: 11px; font-weight: 600; margin-top: 7px; padding: 3px 8px; border-radius: 99px;
-  color: var(--c2); background: color-mix(in srgb, var(--c2) 14%, transparent); }
-.dh-go { color: var(--muted); } .dh-go svg { width: 20px; height: 20px; }
+/* ===== Change Password → "Visit your self care portal" text link (not a button) ===== */
+.ctv-pwd .scp-link { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; margin: -2px 0 4px; font-size: 13px; font-weight: 600;
+  color: #00aeee; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(0, 174, 238, .45); }
+.ctv-pwd .scp-link:active { opacity: .7; }
 
 /* ===== Internet speed test ===== */
 .sp-card { padding: 16px 14px 14px; }
@@ -3274,6 +3234,7 @@ button.lco-card:active { background: #1c1c22; }
 .sp-sic svg { width: 18px; height: 18px; }
 .sp-again { margin: 14px 12px 0; width: calc(100% - 24px); display: flex; align-items: center; justify-content: center; gap: 8px; }
 .sp-again svg, .dt-run svg { width: 18px; height: 18px; flex: none; }
+.sp-again[hidden] { display: none; }
 
 /* ===== Ping / Trace route ===== */
 .dt-card { padding: 16px; }
@@ -3335,4 +3296,15 @@ button.lco-card:active { background: #1c1c22; }
 .tr-ms i { display: block; height: 4px; width: 64px; border-radius: 4px; background: rgba(255, 255, 255, .08); position: relative; overflow: hidden; }
 .tr-ms i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: inherit; background: linear-gradient(90deg, #127ec2, #00aeee); }
 .tr-hop.lost .tr-ms { color: #ff6b81; }
-@media (prefers-reduced-motion: reduce) { .dh-pulse, .sp-go, .sp-go::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-go, .sp-go::after { animation: none; } }
+
+/* Self Diagnostic: fix button + Create ticket always side by side on one line (user screenshot 117) */
+.dg-tk:has(.dg-fx) { flex-wrap: nowrap; justify-content: stretch; gap: 8px; }
+.dg-tk:has(.dg-fx) > .dg-fx, .dg-tk:has(.dg-fx) > .dg-mk { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 0 10px; gap: 6px; font-size: 12.5px; }
+.dg-tk:has(.dg-fx) > .dg-mk { flex: 0 1 auto; }
+.dg-tk:has(.dg-fx) > .dg-fx svg, .dg-tk:has(.dg-fx) > .dg-mk svg { width: 15px; height: 15px; }
+.dg-tk:has(.dg-fx):has(.dg-done) { flex-wrap: wrap; }   /* after the ticket is raised the longer "Ticket … raised · View" line may wrap */
+/* Speed test opened from a crossed check: slow result shown in red */
+.sp-card.bad .sp-num { fill: #ff6b81; }
+.sp-card.bad .sp-dots i.on { background: #ff6b81; box-shadow: 0 0 6px rgba(255, 107, 129, .7); }
+.sp-card.bad .sp-st.done b { color: #ff6b81; }

@@ -3387,7 +3387,7 @@
       bindCtvMenu(root);
       $('[data-act="tickets"]', root).addEventListener("click", () => go("ctvSupport", { sub: true, raise: true }));   // opens the New Ticket form
       $('[data-act="tk-ring"]', root).addEventListener("click", () => go("ctvSupport", { sub: true }));
-      $('[data-act="diag"]', root).addEventListener("click", () => go("ctvDiagHub"));
+      $('[data-act="diag"]', root).addEventListener("click", () => go("ctvDiag"));
       // My Tickets: Open / In Progress / Closed switch the number in the circle
       $$("[data-tk]", root).forEach((b) => b.addEventListener("click", () => {
         $$("[data-tk]", root).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
@@ -3744,15 +3744,11 @@
         pwd: () => `
           <div class="lco-card lco-form ctv-pwd">
             <b class="ctv-pwd-t">Change Selfcare Password</b>
+            <a class="scp-link" id="scpGo" href="#">Visit your self care portal<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
             <label class="lco-fl" id="pw1W"><small>New Password</small><input id="pw1" type="password" maxlength="20" placeholder="At least 8 characters" autocomplete="new-password" /></label>
             <label class="lco-fl" id="pw2W"><small>Confirm Password</small><input id="pw2" type="password" maxlength="20" placeholder="Re-enter password" autocomplete="new-password" /></label>
             <p class="hint" id="pwH">Use 8+ characters with letters and numbers</p>
             <button class="btn" id="pwOk">Submit</button>
-          </div>
-          <div class="lco-card scp">
-            <span class="scp-ic">${I.globe}</span>
-            <div class="scp-t"><b>Prefer the web?</b><small>Change your password, pay bills and manage your connection on the SITI self care portal.</small></div>
-            <button class="btn scp-btn" id="scpGo">Visit your self care portal<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
           </div>`,
       };
       const draw = (k) => {
@@ -3786,7 +3782,7 @@
           });
           $$("[data-doc]", box).forEach((b) => b.addEventListener("click", () => toast(`${CTV.docs[+b.dataset.doc].type}: preview (demo)`)));
         } else {
-          $("#scpGo", box).addEventListener("click", () => toast("Opening the self care portal (demo)"));
+          $("#scpGo", box).addEventListener("click", (e) => { e.preventDefault(); toast("Opening the self care portal (demo)"); });
           $("#pwOk", box).addEventListener("click", () => {
             const a = $("#pw1", box).value, c = $("#pw2", box).value, h = $("#pwH", box);
             h.classList.add("err");
@@ -4048,49 +4044,10 @@
 
     /* ---- Self-care: Dashboard My Device "More Details" → Udm (device detail + Overview / clients / Wi-Fi / LAN / WAN / diagnostics) ---- */
     // Dashboard → My Tickets → Self Diagnostic: checks run one by one (tick / cross); a failed check can raise a ticket for that issue
-    /* ---- Self Diagnostic hub: 4 tools ---- */
-    ctvDiagHub() {
-      const root = ctvShell("ctv-diag-hub", "Self Diagnostic", { sub: true });
-      const box = $("#cx", root);
-      const OPTS = [
-        ["ctvDiag", "health", "Internet & Wi-Fi health", "Checks your plan, fibre line, router and Wi-Fi one by one", "11 checks · about 15 s",
-          `<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>`],
-        ["ctvSpeed", "speed", "Internet speed test", "Measure your download and upload speed and ping", "About 10 s",
-          `<path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.6"/>`],
-        ["ctvPing", "ping", "Ping diagnostic", "See how quickly a server answers and if any packets are lost", "4 packets · about 5 s",
-          `<path d="M5 12a7 7 0 0 1 7-7M8.5 12A3.5 3.5 0 0 1 12 8.5"/><circle cx="12" cy="12" r="1.5"/><path d="M19 12a7 7 0 0 1-7 7M15.5 12a3.5 3.5 0 0 1-3.5 3.5"/>`],
-        ["ctvTrace", "trace", "Trace route diagnostic", "Follow the path your data takes, hop by hop", "Up to 30 hops",
-          `<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/>`],
-      ];
-      const draw = () => {
-        const d = ctvDev(), off = d.active === false, [sl, sc] = routerSig(d);
-        box.innerHTML = `
-          <div class="lco-card dh-hero">
-            <div class="dh-top"><span class="dh-pulse${off ? " off" : ""}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg></span>
-              <div><b>What would you like to check?</b><small>Pick a tool below. Results are for the router you choose.</small></div></div>
-            <div class="dh-dev">
-              <select class="ctv-sel" id="dhDev" aria-label="Router">${CTV_DEV.map((x, j) => `<option value="${j}"${x === d ? " selected" : ""}>${x.name}</option>`).join("")}</select>
-              <span class="dh-chip ${off ? "bad" : "ok"}"><i></i>${off ? "Offline" : "Online"}</span>
-              <span class="dh-chip sig ${sc}">${sl} signal</span>
-            </div>
-          </div>
-          <div class="dh-list">${OPTS.map(([to, k, t, sub, meta, ic], j) => `
-            <button class="lco-card dh-opt dh-${k}" data-to="${to}" style="--d:${0.06 + j * 0.07}s">
-              <span class="dh-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg></span>
-              <span class="dh-tx"><b>${t}</b><small>${sub}</small><em>${meta}</em></span>
-              <span class="dh-go">${I.chev}</span>
-            </button>`).join("")}</div>`;
-        $("#dhDev", box).addEventListener("change", (e) => { state.ctvDev = +e.target.value; draw(); });
-        $$("[data-to]", box).forEach((b) => b.addEventListener("click", () => go(b.dataset.to)));
-      };
-      draw();
-      ctvBind(root, "dash", true);
-      return root;
-    },
-
     /* ---- Internet speed test (gauge 0–1000 Mbps, ping → download → upload) ---- */
-    ctvSpeed() {
+    ctvSpeed(p = {}) {
       const root = ctvShell("ctv-speed", "Internet Speed Test", { sub: true });
+      const bad = !!p.bad;   // opened from a crossed Self Diagnostic check: the test shows the same slow speed
       const box = $("#cx", root);
       const TICKS = [0, 5, 10, 50, 100, 250, 500, 750, 1000];
       const CX = 150, CY = 150, R = 118;
@@ -4180,14 +4137,14 @@
         $("#spUnit", box).textContent = "Mbps";
         await sleep(700);
         if (off) { busy = false; G.classList.remove("on"); ph.innerHTML = `<b class="sp-err">${esc(ctvDev().name)} is offline.</b> Restart the router and try again.`; $("#spAgain", box).hidden = false; return; }
-        res.ping = 3 + Math.floor(Math.random() * 6);
+        res.ping = bad ? 48 + Math.floor(Math.random() * 18) : 3 + Math.floor(Math.random() * 6);
         $(`#spPing`, box).closest(".sp-st").classList.add("run");
         ph.textContent = "Checking ping…";
         await sleep(600);
         $("#spPing", box).textContent = res.ping;
         $(`#spPing`, box).closest(".sp-st").classList.replace("run", "done");
-        res.down = +(270 + Math.random() * 60).toFixed(2);
-        res.up = +(250 + Math.random() * 50).toFixed(2);
+        res.down = bad ? +(5.6 + Math.random() * 1.2).toFixed(2) : +(270 + Math.random() * 60).toFixed(2);
+        res.up = bad ? +(3.2 + Math.random() * 1.1).toFixed(2) : +(250 + Math.random() * 50).toFixed(2);
         ph.textContent = "Testing download speed…";
         $("#spUnit", box).innerHTML = "Mbps ↓";
         if (!(await phase("down", res.down, 3600, "spDown")) || me !== my) return;
@@ -4202,7 +4159,9 @@
         setVal(res.down);
         $("#spUnit", box).innerHTML = "Mbps ↓";
         $$(".sp-use", box).forEach((u, j) => { const need = USES[j][2]; const n = Math.min(5, Math.max(1, Math.round((res.down / need) / 4) + (res.ping < 10 ? 1 : 0))); $(".sp-dots", u).innerHTML = dots(n); });
-        ph.innerHTML = `<b class="sp-ok">Great speed.</b> Good for 4K streaming, gaming and video calls on many devices at once.`;
+        $(".sp-card", box).classList.toggle("bad", bad);
+        ph.innerHTML = bad ? `<b class="sp-err">Slow speed.</b> Much slower than your plan. Videos may buffer and pages load slowly. Restart your router or create a ticket.`
+          : `<b class="sp-ok">Great speed.</b> Good for 4K streaming, gaming and video calls on many devices at once.`;
         G.classList.remove("on");
         $("#spAgain", box).hidden = false;
         busy = false;
@@ -4214,8 +4173,9 @@
     },
 
     /* ---- Ping diagnostic: 4 echo requests to a chosen host ---- */
-    ctvPing() {
+    ctvPing(p = {}) {
       const root = ctvShell("ctv-ping", "Ping Diagnostic", { sub: true });
+      const bad = !!p.bad;   // opened from a crossed check (weak signal): slow replies and one lost packet
       const box = $("#cx", root);
       const HOSTS = [["SITI server", "100.64.0.10", 12], ["Your router", "192.168.1.1", 1], ["Public DNS", "8.8.8.8", 24]];
       let host = 0, busy = false;
@@ -4247,8 +4207,8 @@
         for (let j = 0; j < 4; j++) {
           await wait(750);
           if (!root.isConnected) return;
-          const lost = off;
-          const t = lost ? null : +(base + (Math.random() - 0.3) * Math.max(1, base * 0.35)).toFixed(1);
+          const lost = off || (bad && j === 2);
+          const t = lost ? null : bad ? +(170 + Math.random() * 150).toFixed(1) : +(base + (Math.random() - 0.3) * Math.max(1, base * 0.35)).toFixed(1);
           times.push(t);
           const bar = $(`[data-b="${j}"]`, out);
           bar.classList.add(lost ? "lost" : "ok");
@@ -4260,6 +4220,7 @@
         const min = ok.length ? Math.min(...ok) : 0, max = ok.length ? Math.max(...ok) : 0, avg = ok.length ? +(ok.reduce((a, b) => a + b, 0) / ok.length).toFixed(1) : 0;
         const loss = Math.round(((4 - ok.length) / 4) * 100);
         const [vt, vc, vs] = !ok.length ? ["No reply", "bad", `${d.name} is offline or the server didn't answer. Restart your router and try again.`]
+          : loss ? ["Poor", "bad", `${4 - ok.length} of 4 packets ${4 - ok.length === 1 ? "was" : "were"} lost and replies are slow. A weak signal causes lag and drops: restart your router, or create a ticket if it doesn't improve.`]
           : avg < 20 ? ["Excellent", "exc", "Great for online gaming, video calls and streaming."]
           : avg < 60 ? ["Good", "good", "Fine for browsing, streaming and video calls."]
           : ["Slow", "bad", "You may notice lag in games and video calls."];
@@ -4287,8 +4248,9 @@
     },
 
     /* ---- Trace route diagnostic: hop-by-hop path to a host ---- */
-    ctvTrace() {
+    ctvTrace(p = {}) {
       const root = ctvShell("ctv-trace", "Trace Route Diagnostic", { sub: true });
+      const bad = !!p.bad;   // opened from a crossed check (no internet): the route stops after the SITI access network
       const box = $("#cx", root);
       const HOSTS = [["SITI server", "100.64.0.10", [["Your router", "192.168.1.1", 1.2], ["SITI access network", "100.64.0.1", 4.8], ["SITI Kolkata hub", "10.10.4.1", 8.1], ["SITI core", "10.20.0.17", 11.6], ["SITI server", "100.64.0.10", 14.0]]],
         ["Public DNS", "8.8.8.8", [["Your router", "192.168.1.1", 1.1], ["SITI access network", "100.64.0.1", 4.6], ["SITI Kolkata hub", "10.10.4.1", 8.4], ["SITI core", "10.20.0.17", 11.9], ["Internet exchange", "103.27.170.5", 16.2], ["Public DNS edge", "142.250.160.1", 21.8], ["Public DNS", "8.8.8.8", 23.5]]]];
@@ -4311,7 +4273,7 @@
         const btn = $("#trRun", box); btn.disabled = true; btn.classList.add("loading");
         $$("[data-h]", box).forEach((b) => (b.disabled = true));
         const out = $("#trOut", box);
-        const list = off ? [["Your router", "192.168.1.1", null]] : hops;
+        const list = off ? [["Your router", "192.168.1.1", null]] : bad ? [...hops.slice(0, 2), ["No reply", "Request timed out", null], ["No reply", "Request timed out", null]] : hops;
         const maxT = Math.max(...hops.map((h) => h[2]));
         out.innerHTML = `
           <div class="lco-card dt-card dt-res">
@@ -4331,14 +4293,14 @@
               <span class="tr-ms">${t === null ? "* * *" : t.toFixed(1) + " ms"}<i></i></span>
             </li>`);
         }
-        const ok = !off;
+        const ok = !off && !bad;
         $(".dt-live", out).outerHTML = `<span class="dt-verdict ${ok ? "exc" : "bad"}">${ok ? "Complete" : "Stopped"}</span>`;
         out.insertAdjacentHTML("beforeend", `
           <div class="lco-card dt-card dt-sum">
             <div class="dt-grid three">
               <span><small>Hops</small><b>${ok ? hops.length : "—"}</b></span><span><small>Total time</small><b>${ok ? hops[hops.length - 1][2].toFixed(1) + " ms" : "—"}</b></span><span><small>Tries / hop</small><b>3</b></span>
             </div>
-            <p class="dt-note ${ok ? "exc" : "bad"}">${ok ? `Your data reaches ${esc(l)} in ${hops.length} hops with no delays on the way.` : `The route stops at your router. ${esc(d.name)} may be offline; restart it and try again.`}</p>
+            <p class="dt-note ${ok ? "exc" : "bad"}">${ok ? `Your data reaches ${esc(l)} in ${hops.length} hops with no delays on the way.` : bad ? `The route stops after the SITI access network, so your data can't reach ${esc(l)}. Restart your router; if it still fails, create a ticket.` : `The route stops at your router. ${esc(d.name)} may be offline; restart it and try again.`}</p>
             <details class="dt-more"><summary>Technical details</summary>
               <div class="udm-kv"><span><small>Host IP Address</small><b>${ip}</b></span><span><small>IP Address Used</small><b>${esc(d.ip)}</b></span>
                 <span><small>Packet Size (bytes)</small><b>38</b></span><span><small>Timeout (ms)</small><b>4999</b></span>
@@ -4364,12 +4326,17 @@
       // all Wi-Fi off) always fail. The checks are linked: once one fails, every check after it fails too (it can't run),
       // but only the first cross gets the fix button and Create ticket.
       // Router running time / Router software failures don't block the other checks: the checks after them still get a tick.
-      const RANDOM_POOL = ["plan", "line", "router", "uptime", "perf", "sig", "fw", "cover", "devs", "ssid"];
+      const RANDOM_POOL = ["plan", "line", "router", "reach", "uptime", "perf", "sig", "fw", "cover", "devs", "ssid"];
       const NO_CHAIN = ["uptime", "fw"];
       const pickFail = () => (Math.random() < 0.10 ? null : RANDOM_POOL[Math.floor(Math.random() * RANDOM_POOL.length)]);
       // Fix button shown left of Create ticket on the first cross
       const WRENCH = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
-      const FIX = { buy: [I.card, "Purchase plan"], trouble: [WRENCH, "Troubleshoot"], update: [I.down, "Update software"] };
+      const PING_IC = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a7 7 0 0 1 7-7M8.5 12A3.5 3.5 0 0 1 12 8.5"/><circle cx="12" cy="12" r="1.5"/><path d="M19 12a7 7 0 0 1-7 7M15.5 12a3.5 3.5 0 0 1-3.5 3.5"/></svg>`;
+      const TRACE_IC = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/></svg>`;
+      const FIX = { buy: [I.card, "Purchase plan"], trouble: [WRENCH, "Troubleshoot"], update: [I.down, "Update software"], ping: [PING_IC, "Ping diagnostic"], trace: [TRACE_IC, "Trace route diagnostic"],
+        speed: [`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.6"/></svg>`, "Run speed test"] };
+      // Rows that open a tool page when tapped: [screen, params, label for screen readers]
+      const LINK = { reach: ["ctvTrace", {}, "open trace route diagnostic"], perf: ["ctvSpeed", {}, "open speed test"], sig: ["ctvPing", {}, "open ping diagnostic"], devs: ["ctvUdm", { tab: "clients" }, "view connected devices"] };
       // [id, label, ok, text, ticket, fix, dep]
       const checks = (d, clean) => {
         const pl = bbPlanInfo(), off = d.active === false, F = clean ? null : pickFail();
@@ -4380,10 +4347,10 @@
             ["plan", "Broadband plan", pl.left > 0, `Active · ${pl.left} days left`, "Your plan has ended", "Plan status couldn't be fetched", ["Bill or payment", "Paid but plan not active"], "buy"],
             ["router", "Router status", !off, `${d.name} is online`, off ? "Router is offline" : "Router isn't responding properly", "Router couldn't be reached", ["Internet not working", "Router lights are red or off"], "trouble"],
             ["line", "Fibre line to your home", true, `Strong signal (${d.rx})`, "Weak fibre signal (-26.40 dBm)", "Fibre signal couldn't be read", ["Internet keeps disconnecting", "Weak fibre signal"]],
-            ["reach", "Internet inside your home", !off, "Websites open normally", "No internet on your network", "No internet on your network", ["Internet not working", "No internet at all"]],
+            ["reach", "Internet inside your home", !off, "Websites open normally", "No internet on your network", "No internet on your network", ["Internet not working", "No internet at all"], "trace"],
             ["uptime", "Router uptime", true, `Running for ${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h without a restart`, "Restarted 6 times in the last day", "Uptime couldn't be fetched", ["Internet keeps disconnecting", "Router keeps restarting"]],
-            ["perf", "Router speed test", true, "98.4 Mbps down · 96.1 Mbps up", "Slow · 6.2 Mbps down · 3.8 Mbps up", "Speed test couldn't run", ["Slow internet", "Pages load slowly"], "trouble"],
-            ["sig", "Router signal status", routerSig(d)[1] !== "weak", `${routerSig(d)[0]} (${d.rx})`, "Weak (-26.40 dBm)", "Signal status couldn't be fetched", ["Internet keeps disconnecting", "Weak fibre signal"]],
+            ["perf", "Router speed test", true, "98.4 Mbps down · 96.1 Mbps up", "Slow · 6.2 Mbps down · 3.8 Mbps up", "Speed test couldn't run", ["Slow internet", "Pages load slowly"], "speed"],
+            ["sig", "Router signal status", routerSig(d)[1] !== "weak", `${routerSig(d)[0]} (${d.rx})`, "Weak (-26.40 dBm)", "Signal status couldn't be fetched", ["Internet keeps disconnecting", "Weak fibre signal"], "ping"],
             ["fw", "Router software", true, "Up to date · v3.2.7", "Update needed · v2.9.1 is old", "Software version couldn't be fetched", ["Something else", "Router software update needed"], "update"],
           ]],
           ["Wi-Fi health", [
@@ -4430,14 +4397,17 @@
               <select class="ctv-sel" id="dgDev" aria-label="Router">${CTV_DEV.map((x, j) => `<option value="${j}"${x === d ? " selected" : ""}>${x.name}</option>`).join("")}</select></div>
           </div>
           ${C.map(([t, list], si) => `<div class="lco-card ctv-card dg-sec" style="--d:${0.1 + si * 0.1}s"><b class="ctv-t">${t}</b>${list.map(([id, l]) => `
-            <div class="dg-row${id === "devs" ? " dg-link" : ""}" data-ck="${id}"${id === "devs" ? ` role="button" tabindex="0" aria-label="${l}: view connected devices"` : ""}><span class="dg-l"><b>${l}</b><small>Waiting…</small></span>${id === "devs" ? `<span class="dg-chev">${I.chev}</span>` : ""}<i class="dg-ic"></i></div>`).join("")}</div>`).join("")}
+            <div class="dg-row${LINK[id] ? " dg-link" : ""}" data-ck="${id}"${LINK[id] ? ` role="button" tabindex="0" aria-label="${l}: ${LINK[id][2]}"` : ""}><span class="dg-l"><b>${l}</b><small>Waiting…</small></span>${LINK[id] ? `<span class="dg-chev">${I.chev}</span>` : ""}<i class="dg-ic"></i></div>`).join("")}</div>`).join("")}
           <button class="btn dg-again" id="dgAgain" hidden>${I.refresh} Run again</button>`;
         $("#dgDev", box).addEventListener("change", (e) => { state.ctvDev = +e.target.value; draw(); });
         $("#dgAgain", box).addEventListener("click", () => draw());
-        // Connected devices row → Udm, Connected Devices tab (buttons inside the row keep their own action)
-        const devRow = $('[data-ck="devs"]', box), openDevs = () => go("ctvUdm", { tab: "clients" });
-        devRow.addEventListener("click", (e) => { if (!e.target.closest("button")) openDevs(); });
-        devRow.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === devRow) { e.preventDefault(); openDevs(); } });
+        // Tappable rows: Internet inside your home → Trace route, Router speed test → Speed test, Router signal status → Ping,
+        // Connected devices → Udm Connected Devices (buttons inside the row keep their own action)
+        Object.entries(LINK).forEach(([id, [to, params]]) => {
+          const row = $(`[data-ck="${id}"]`, box), open = () => go(to, row.classList.contains("bad") ? { ...params, bad: true } : params);   // crossed row → the tool shows the problem too
+          row.addEventListener("click", (e) => { if (!e.target.closest("button")) open(); });
+          row.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === row) { e.preventDefault(); open(); } });
+        });
         const flat = C.flatMap(([, l]) => l), n = flat.length, alive = () => my === run && root.isConnected;
         const setP = (p) => { $("#dgRing", box).style.setProperty("--p", p); $("#dgPct", box).textContent = `${p}%`; };
         (async () => {
@@ -4464,6 +4434,9 @@
                 if (fx) fx.addEventListener("click", async () => {
                   if (fix === "buy") return ctvGo("Recharge");
                   if (fix === "trouble") return openTrouble(d);
+                  if (fix === "ping") return go("ctvPing", { bad: true });
+                  if (fix === "trace") return go("ctvTrace", { bad: true });
+                  if (fix === "speed") return go("ctvSpeed", { bad: true });
                   showLoader("Updating router software…"); await wait(1800); hideLoader();
                   toast("Router software updated to v3.2.7 (demo)", "success");
                   draw(true);
